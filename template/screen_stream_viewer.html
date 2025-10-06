@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+    <html>
+    <head>
+        <title>Screen Stream Viewer</title>
+        <style>
+            body {
+                margin: 0;
+                padding: 20px;
+                background: #1a1a1a;
+                color: white;
+                font-family: Arial, sans-serif;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+            }
+            #screen {
+                max-width: 90vw;
+                max-height: 80vh;
+                border: 2px solid #333;
+                border-radius: 8px;
+                background: #000;
+            }
+            #status {
+                margin: 20px;
+                padding: 10px 20px;
+                background: #333;
+                border-radius: 5px;
+            }
+            .connected { color: #4CAF50; }
+            .disconnected { color: #f44336; }
+            #fps {
+                margin: 10px;
+                font-size: 14px;
+                color: #999;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>📱 Screen Stream Viewer</h1>
+        <div id="status" class="disconnected">⏸️ Desconectado</div>
+        <div id="fps">FPS: 0</div>
+        <img id="screen" src="" alt="Esperando stream...">
+        
+        <script>
+            const ws = new WebSocket(`ws://${window.location.host}/ws/view`);
+            const screen = document.getElementById('screen');
+            const status = document.getElementById('status');
+            const fpsDisplay = document.getElementById('fps');
+            
+            let frameCount = 0;
+            let lastTime = Date.now();
+            
+            ws.onopen = () => {
+                status.textContent = '🟢 Conectado - Esperando stream...';
+                status.className = 'connected';
+                console.log('✅ Conectado al servidor');
+            };
+            
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                
+                if (data.type === 'frame') {
+                    // Mostrar el frame
+                    screen.src = 'data:image/jpeg;base64,' + data.data;
+                    
+                    // Calcular FPS
+                    frameCount++;
+                    const now = Date.now();
+                    if (now - lastTime >= 1000) {
+                        fpsDisplay.textContent = `FPS: ${frameCount}`;
+                        frameCount = 0;
+                        lastTime = now;
+                    }
+                    
+                    status.textContent = `▶️ Streaming - Frame ${data.frame_number}`;
+                }
+            };
+            
+            ws.onclose = () => {
+                status.textContent = '🔴 Desconectado';
+                status.className = 'disconnected';
+                console.log('❌ Desconectado del servidor');
+            };
+            
+            ws.onerror = (error) => {
+                console.error('Error:', error);
+            };
+        </script>
+    </body>
+</html>
